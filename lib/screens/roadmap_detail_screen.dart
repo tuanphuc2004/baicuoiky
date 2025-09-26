@@ -293,9 +293,9 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                             child: ElevatedButton.icon(
                               onPressed: () {
                                 if (isStarted) {
-                                  // Continue roadmap
+                                  context.read<ProgressProvider>().togglePause(roadmap!.id);
                                 } else {
-                                  progressProvider.startRoadmap(roadmap!.id);
+                                  progressProvider.startRoadmap(roadmap!.id, roadmap: roadmap!);
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
                                       content: Text('Đã bắt đầu lộ trình!'),
@@ -303,17 +303,25 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                   );
                                 }
                               },
-                              icon: Icon(isStarted ? Icons.play_arrow : Icons.play_circle_outline),
-                              label: Text(isStarted ? 'Tiếp tục' : 'Bắt đầu lộ trình'),
+                              icon: Icon(!isStarted
+                                  ? Icons.play_circle_outline
+                                  : ((progress?.isPaused ?? false)
+                                      ? Icons.play_arrow
+                                      : Icons.pause_circle_filled)),
+                              label: Text(!isStarted
+                                  ? 'Bắt đầu lộ trình'
+                                  : ((progress?.isPaused ?? false) ? 'Tiếp tục' : 'Tạm dừng')),
                             ),
                           ),
                           const SizedBox(width: 12),
                           OutlinedButton.icon(
-                            onPressed: () {
-                              setState(() {
-                                _showResources = !_showResources;
-                              });
-                            },
+                            onPressed: isStarted
+                                ? () {
+                                    setState(() {
+                                      _showResources = !_showResources;
+                                    });
+                                  }
+                                : null,
                             icon: Icon(_showResources ? Icons.list : Icons.link),
                             label: Text(_showResources ? 'Ẩn tài nguyên' : 'Hiển thị tài nguyên'),
                           ),
@@ -322,50 +330,73 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                       const SizedBox(height: 16),
 
                       // Steps
-                      Text(
-                        'Các bước học',
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      if (isStarted) ...[
+                        Text(
+                          'Các bước học',
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
+                        const SizedBox(height: 12),
+                      ] else ...[
+                        Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Row(
+                              children: [
+                                Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Nhấn “Bắt đầu lộ trình” để xem và theo dõi các bước học.',
+                                    style: Theme.of(context).textTheme.bodyMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+
                     ],
                   ),
                 ),
               ),
 
               // Steps list
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final step = roadmap!.steps[index];
-                    final stepProgress = progress?.stepProgress[step.id];
-                    final isCompleted = stepProgress?.isCompleted ?? false;
+              if (isStarted && !(progress?.isPaused ?? false))
+                SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final step = roadmap!.steps[index];
+                      final stepProgress = progress?.stepProgress[step.id];
+                      final isCompleted = stepProgress?.isCompleted ?? false;
 
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
-                      child: StepCard(
-                        step: step,
-                        isCompleted: isCompleted,
-                        onTap: () {
-                          setState(() {
-                            _selectedStep = step;
-                            _showResources = true;
-                          });
-                        },
-                        onToggleComplete: () {
-                          if (isCompleted) {
-                            // Mark as incomplete
-                          } else {
-                            progressProvider.completeStep(roadmap!.id, step.id);
-                          }
-                        },
-                      ),
-                    );
-                  },
-                  childCount: roadmap!.steps.length,
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
+                        child: StepCard(
+                          step: step,
+                          isCompleted: isCompleted,
+                          onTap: () {
+                            setState(() {
+                              _selectedStep = step;
+                              _showResources = true;
+                            });
+                          },
+                          onToggleComplete: () {
+                            if (isCompleted) {
+                              // Mark as incomplete
+                            } else {
+                              progressProvider.completeStep(roadmap!.id, step.id);
+                            }
+                          },
+                        ),
+                      );
+                    },
+                    childCount: roadmap!.steps.length,
+                  ),
                 ),
-              ),
 
               // Resources section (if showing)
               if (_showResources && _selectedStep != null)

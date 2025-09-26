@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/dialogs.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -112,13 +113,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     );
                                 if (!mounted) return;
                                 if (err != null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(err)),
-                                  );
+                                  await showAuthDialog(context, title: 'Lỗi đăng ký', message: err, success: false);
                                 } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Đăng ký thành công')),
-                                  );
+                                  await showAuthDialog(context, title: 'Đăng ký', message: 'Đăng ký thành công');
+                                  if (!mounted) return;
                                   Navigator.of(context).pushReplacementNamed('/');
                                 }
                               },

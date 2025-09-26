@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../models/user_progress.dart';
+import '../models/roadmap.dart';
 
 class ProgressProvider with ChangeNotifier {
   Map<String, UserProgress> _userProgress = {};
@@ -44,7 +45,7 @@ class ProgressProvider with ChangeNotifier {
     return _userProgress[roadmapId];
   }
 
-  Future<void> startRoadmap(String roadmapId) async {
+  Future<void> startRoadmap(String roadmapId, {Roadmap? roadmap}) async {
     if (_userProgress.containsKey(roadmapId)) {
       return; // Already started
     }
@@ -54,6 +55,7 @@ class ProgressProvider with ChangeNotifier {
       roadmapId: roadmapId,
       stepProgress: {},
       startDate: DateTime.now(),
+      totalSteps: roadmap?.steps.length ?? 0,
     );
 
     _userProgress[roadmapId] = progress;
@@ -61,9 +63,31 @@ class ProgressProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> completeStep(String roadmapId, String stepId) async {
+  Future<void> togglePause(String roadmapId) async {
     final progress = _userProgress[roadmapId];
     if (progress == null) return;
+
+    final updated = UserProgress(
+      userId: progress.userId,
+      roadmapId: progress.roadmapId,
+      stepProgress: progress.stepProgress,
+      startDate: progress.startDate,
+      completedDate: progress.completedDate,
+      totalHoursSpent: progress.totalHoursSpent,
+      completedSteps: progress.completedSteps,
+      bookmarkedResources: progress.bookmarkedResources,
+      totalSteps: progress.totalSteps,
+      isPaused: !progress.isPaused,
+    );
+
+    _userProgress[roadmapId] = updated;
+    await _saveProgress();
+    notifyListeners();
+  }
+
+  Future<void> completeStep(String roadmapId, String stepId) async {
+    final progress = _userProgress[roadmapId];
+    if (progress == null || progress.isPaused) return;
 
     final stepProgress = progress.stepProgress[stepId] ?? StepProgress(stepId: stepId);
     final updatedStepProgress = StepProgress(
@@ -93,6 +117,8 @@ class ProgressProvider with ChangeNotifier {
       totalHoursSpent: progress.totalHoursSpent,
       completedSteps: updatedCompletedSteps,
       bookmarkedResources: progress.bookmarkedResources,
+      totalSteps: progress.totalSteps,
+      isPaused: progress.isPaused,
     );
 
     _userProgress[roadmapId] = updatedProgress;
@@ -131,6 +157,8 @@ class ProgressProvider with ChangeNotifier {
       totalHoursSpent: progress.totalHoursSpent,
       completedSteps: progress.completedSteps,
       bookmarkedResources: progress.bookmarkedResources,
+      totalSteps: progress.totalSteps,
+      isPaused: progress.isPaused,
     );
 
     _userProgress[roadmapId] = updatedProgress;

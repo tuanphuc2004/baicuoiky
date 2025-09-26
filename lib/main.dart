@@ -31,7 +31,7 @@ class RoadmapApp extends StatelessWidget {
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: ThemeMode.system,
-        home: const AuthGate(),
+        initialRoute: '/',
         routes: {
           '/': (context) => const AuthGate(),
           '/roadmap-detail': (context) => const RoadmapDetailScreen(),

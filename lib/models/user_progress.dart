@@ -7,6 +7,8 @@ class UserProgress {
   final int totalHoursSpent;
   final List<String> completedSteps;
   final List<String> bookmarkedResources;
+  final int totalSteps;
+  final bool isPaused;
 
   UserProgress({
     required this.userId,
@@ -17,6 +19,8 @@ class UserProgress {
     this.totalHoursSpent = 0,
     this.completedSteps = const [],
     this.bookmarkedResources = const [],
+    this.totalSteps = 0,
+    this.isPaused = false,
   });
 
   factory UserProgress.fromJson(Map<String, dynamic> json) {
@@ -32,6 +36,8 @@ class UserProgress {
       totalHoursSpent: json['totalHoursSpent'] ?? 0,
       completedSteps: List<String>.from(json['completedSteps'] ?? []),
       bookmarkedResources: List<String>.from(json['bookmarkedResources'] ?? []),
+      totalSteps: json['totalSteps'] ?? (json['stepProgress'] as Map<String, dynamic>?)?.length ?? 0,
+      isPaused: json['isPaused'] ?? false,
     );
   }
 
@@ -45,13 +51,17 @@ class UserProgress {
       'totalHoursSpent': totalHoursSpent,
       'completedSteps': completedSteps,
       'bookmarkedResources': bookmarkedResources,
+      'totalSteps': totalSteps,
+      'isPaused': isPaused,
     };
   }
 
   double get completionPercentage {
-    if (stepProgress.isEmpty) return 0.0;
-    final completedCount = stepProgress.values.where((progress) => progress.isCompleted).length;
-    return completedCount / stepProgress.length;
+    if (totalSteps <= 0) return 0.0;
+    final completedCount = completedSteps.isNotEmpty
+        ? completedSteps.length
+        : stepProgress.values.where((progress) => progress.isCompleted).length;
+    return completedCount / totalSteps;
   }
 
   bool get isCompleted => completedDate != null;

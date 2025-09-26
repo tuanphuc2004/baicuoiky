@@ -23,7 +23,26 @@ class AuthProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
 
   AuthProvider() {
-    _restoreSession();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await _ensureDefaultAccount();
+    await _restoreSession();
+  }
+
+  Future<void> _ensureDefaultAccount() async {
+    // comment: create a default account if none exists (not logged in)
+    final prefs = await SharedPreferences.getInstance();
+    final savedEmail = prefs.getString(_kUserEmailKey);
+    final savedPassword = prefs.getString(_kUserPasswordKey);
+    final savedName = prefs.getString(_kUserNameKey);
+    if (savedEmail == null || savedPassword == null || savedName == null) {
+      await prefs.setString(_kUserEmailKey, 'test123@gmail.com');
+      await prefs.setString(_kUserPasswordKey, 'admin123');
+      await prefs.setString(_kUserNameKey, 'Test User');
+      // note: do not set _kUserIdKey to avoid auto-login
+    }
   }
 
   Future<void> _restoreSession() async {

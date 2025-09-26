@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/dialogs.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -95,13 +96,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                     );
                                 if (!mounted) return;
                                 if (err != null) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(err)),
-                                  );
+                                  await showAuthDialog(context, title: 'Lỗi đăng nhập', message: err, success: false);
                                 } else {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Đăng nhập thành công')),
-                                  );
+                                  await showAuthDialog(context, title: 'Đăng nhập', message: 'Đăng nhập thành công');
+                                  if (!mounted) return;
                                   Navigator.of(context).pushReplacementNamed('/');
                                 }
                               },
