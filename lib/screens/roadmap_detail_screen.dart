@@ -44,6 +44,11 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
           final isStarted = progress != null;
           final completionPercentage = progress?.completionPercentage ?? 0.0;
 
+          if (isStarted) {
+            // comment: keep denominator in sync so percentage distributes evenly
+            progressProvider.ensureTotalSteps(roadmap!.id, roadmap!.steps.length);
+          }
+
           return CustomScrollView(
             slivers: [
               // App Bar with image
@@ -114,14 +119,7 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                     ),
                   ),
                 ),
-                actions: [
-                  IconButton(
-                    icon: const Icon(Icons.share),
-                    onPressed: () {
-                      // Share functionality
-                    },
-                  ),
-                ],
+                actions: [],
               ),
 
               // Content
@@ -296,11 +294,6 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                   context.read<ProgressProvider>().togglePause(roadmap!.id);
                                 } else {
                                   progressProvider.startRoadmap(roadmap!.id, roadmap: roadmap!);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Đã bắt đầu lộ trình!'),
-                                    ),
-                                  );
                                 }
                               },
                               icon: Icon(!isStarted
@@ -312,18 +305,6 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                                   ? 'Bắt đầu lộ trình'
                                   : ((progress?.isPaused ?? false) ? 'Tiếp tục' : 'Tạm dừng')),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          OutlinedButton.icon(
-                            onPressed: isStarted
-                                ? () {
-                                    setState(() {
-                                      _showResources = !_showResources;
-                                    });
-                                  }
-                                : null,
-                            icon: Icon(_showResources ? Icons.list : Icons.link),
-                            label: Text(_showResources ? 'Ẩn tài nguyên' : 'Hiển thị tài nguyên'),
                           ),
                         ],
                       ),
@@ -379,56 +360,17 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
                           step: step,
                           isCompleted: isCompleted,
                           onTap: () {
-                            setState(() {
-                              _selectedStep = step;
-                              _showResources = true;
-                            });
-                          },
-                          onToggleComplete: () {
-                            if (isCompleted) {
-                              // Mark as incomplete
+                            if (step.resources.isEmpty) {
+                              context.read<ProgressProvider>().completeStep(roadmap!.id, step.id);
                             } else {
-                              progressProvider.completeStep(roadmap!.id, step.id);
+                              _openResourcesDialog(step);
                             }
                           },
+                          onToggleComplete: null,
                         ),
                       );
                     },
                     childCount: roadmap!.steps.length,
-                  ),
-                ),
-
-              // Resources section (if showing)
-              if (_showResources && _selectedStep != null)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Tài nguyên cho: ${_selectedStep!.title}',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        ..._selectedStep!.resources.map((resource) {
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 8.0),
-                            child: ResourceCard(
-                              resource: resource,
-                              onTap: () async {
-                                final uri = Uri.parse(resource.url);
-                                if (await canLaunchUrl(uri)) {
-                                  await launchUrl(uri);
-                                }
-                              },
-                            ),
-                          );
-                        }).toList(),
-                      ],
-                    ),
                   ),
                 ),
 
@@ -441,6 +383,110 @@ class _RoadmapDetailScreenState extends State<RoadmapDetailScreen> {
         },
       ),
     );
+  }
+
+  Future<void> _openResourcesDialog(RoadmapStep step) async {
+    await showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) {
+        return Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: 600,
+              maxHeight: 500,
+              minWidth: 280,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Text(
+                    'Tài nguyên cho: ${step.title}',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: Consumer<ProgressProvider>(
+                    builder: (context, progressProvider, _) {
+                      final progress = progressProvider.getProgressForRoadmap(roadmap!.id);
+                      final completed = progress?.stepProgress[step.id]?.completedResources ?? const <String>[];
+                      return ListView.separated(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        itemCount: step.resources.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, index) {
+                          final resource = step.resources[index];
+                          final isDone = completed.contains(resource.id);
+                          return ListTile(
+                            leading: Icon(
+                              isDone ? Icons.check_circle : Icons.radio_button_unchecked,
+                              color: isDone ? Colors.green : Theme.of(context).colorScheme.onSurfaceVariant,
+                              size: 20,
+                            ),
+                            title: Text(resource.title),
+                            subtitle: Text(
+                              resource.description,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: const Icon(Icons.open_in_new, size: 18),
+                            onTap: () async {
+                              await context.read<ProgressProvider>().completeResource(roadmap!.id, step.id, resource.id);
+                              // comment: if all resources completed for this step, auto complete step
+                              final after = context.read<ProgressProvider>().getProgressForRoadmap(roadmap!.id);
+                              final stepProg = after?.stepProgress[step.id];
+                              final totalRes = step.resources.length;
+                              final doneRes = stepProg?.completedResources.length ?? 0;
+                              if (totalRes > 0 && doneRes >= totalRes) {
+                                await context.read<ProgressProvider>().completeStep(roadmap!.id, step.id);
+                              }
+                              await _openExternalUrl(resource.url);
+                            },
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12.0),
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Đóng'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _openExternalUrl(String url) async {
+    final uri = Uri.parse(url);
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) {
+        // comment: fallback try without mode
+        await launchUrl(uri);
+      }
+    } catch (e) {
+      // comment: swallow error to avoid showing SnackBar per request
+    }
   }
 
   Widget _buildInfoRow(BuildContext context, IconData icon, String label, String value) {

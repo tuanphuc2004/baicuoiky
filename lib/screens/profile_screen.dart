@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/progress_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/theme_provider.dart';
 import '../widgets/progress_chart.dart';
 import '../widgets/roadmap_progress_card.dart';
 
@@ -18,6 +19,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final themeProvider = context.watch<ThemeProvider>();
+    _isDarkMode = themeProvider.themeMode == ThemeMode.dark;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Cá nhân'),
@@ -25,16 +28,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
-          if (auth.isAuthenticated)
-            TextButton.icon(
-              onPressed: () async {
-                await context.read<AuthProvider>().logout();
-                if (!mounted) return;
-                Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
-              },
-              icon: const Icon(Icons.logout, color: Colors.white),
-              label: const Text('Đăng xuất', style: TextStyle(color: Colors.white)),
-            ),
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () {
@@ -304,19 +297,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           trailing: Switch(
                             value: _isDarkMode,
                             onChanged: (value) {
-                              setState(() {
-                                _isDarkMode = value;
-                              });
-                            },
-                          ),
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.notifications),
-                          title: const Text('Thông báo'),
-                          trailing: Switch(
-                            value: true,
-                            onChanged: (value) {
-                              // Handle notification toggle
+                              context.read<ThemeProvider>().setDarkMode(value);
                             },
                           ),
                         ),
@@ -431,19 +412,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Settings'),
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Icon(Icons.dark_mode),
-              title: Text('Dark Mode'),
-              trailing: Switch(value: false, onChanged: null),
+              leading: const Icon(Icons.dark_mode),
+              title: const Text('Dark Mode'),
+              trailing: Switch(
+                value: context.read<ThemeProvider>().themeMode == ThemeMode.dark,
+                onChanged: (v) {
+                  context.read<ThemeProvider>().setDarkMode(v);
+                },
+              ),
             ),
-            ListTile(
-              leading: Icon(Icons.notifications),
-              title: Text('Notifications'),
-              trailing: Switch(value: true, onChanged: null),
-            ),
+           if (context.read<AuthProvider>().isAuthenticated)
+             ListTile(
+               leading: const Icon(Icons.logout),
+               title: const Text('Đăng xuất'),
+               onTap: () async {
+                 await context.read<AuthProvider>().logout();
+                 if (!mounted) return;
+                 Navigator.pop(context);
+                 // comment: optionally reopen settings or show a brief confirmation if needed
+               },
+             ),
           ],
         ),
         actions: [
@@ -459,13 +451,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _showAboutDialog(BuildContext context) {
     showAboutDialog(
       context: context,
-      applicationName: 'Roadmap App',
+      applicationName: 'Ứng Dụng Học Tập',
       applicationVersion: '1.0.0',
-      applicationIcon: const Icon(Icons.map, size: 48),
+      applicationIcon: const Icon(Icons.school, size: 48),
       children: [
-        const Text('A Flutter app inspired by roadmap.sh for learning paths.'),
+        const Text('Ứng dụng học tập miễn phí, dành cho người mới bắt đầu'),
         const SizedBox(height: 16),
-        const Text('Built with Flutter and ❤️'),
+        const Text('Nhóm 2 - DNTU'),
       ],
     );
   }

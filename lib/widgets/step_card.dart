@@ -5,14 +5,14 @@ class StepCard extends StatelessWidget {
   final RoadmapStep step;
   final bool isCompleted;
   final VoidCallback onTap;
-  final VoidCallback onToggleComplete;
+  final VoidCallback? onToggleComplete;
 
   const StepCard({
     super.key,
     required this.step,
     required this.isCompleted,
     required this.onTap,
-    required this.onToggleComplete,
+    this.onToggleComplete,
   });
 
   @override
@@ -96,13 +96,19 @@ class StepCard extends StatelessWidget {
                     ),
                   ),
                   // Completion toggle
-                  IconButton(
-                    onPressed: onToggleComplete,
-                    icon: Icon(
+                  if (onToggleComplete != null)
+                    IconButton(
+                      onPressed: onToggleComplete,
+                      icon: Icon(
+                        isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
+                        color: isCompleted ? Colors.green : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    Icon(
                       isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
                       color: isCompleted ? Colors.green : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
-                  ),
                 ],
               ),
               const SizedBox(height: 12),

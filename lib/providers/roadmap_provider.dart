@@ -5,7 +5,7 @@ import '../data/sample_data.dart';
 class RoadmapProvider with ChangeNotifier {
   List<Roadmap> _roadmaps = [];
   List<Roadmap> _filteredRoadmaps = [];
-  String _selectedCategory = 'All';
+  String _selectedCategory = 'Tất cả';
   String _selectedDifficulty = 'Tất cả';
   String _searchQuery = '';
 

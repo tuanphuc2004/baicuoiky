@@ -57,11 +57,17 @@ class UserProgress {
   }
 
   double get completionPercentage {
-    if (totalSteps <= 0) return 0.0;
+    final bool hasConfiguredTotal = totalSteps > 0;
+    final int denominator = hasConfiguredTotal
+        ? totalSteps
+        : (stepProgress.isNotEmpty ? stepProgress.length : 0);
+    if (denominator == 0) return 0.0;
+
     final completedCount = completedSteps.isNotEmpty
         ? completedSteps.length
         : stepProgress.values.where((progress) => progress.isCompleted).length;
-    return completedCount / totalSteps;
+    final int boundedCompleted = completedCount > denominator ? denominator : completedCount;
+    return boundedCompleted / denominator;
   }
 
   bool get isCompleted => completedDate != null;

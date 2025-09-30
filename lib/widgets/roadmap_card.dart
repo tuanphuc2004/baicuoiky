@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
 import '../models/roadmap.dart';
 import '../providers/progress_provider.dart';
 import 'package:provider/provider.dart';
@@ -41,29 +42,10 @@ class RoadmapCard extends StatelessWidget {
                       // Roadmap image
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: Container(
+                        child: SizedBox(
                           width: 80,
                           height: 60,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Theme.of(context).colorScheme.primary.withOpacity(0.7),
-                                Theme.of(context).colorScheme.secondary.withOpacity(0.7),
-                              ],
-                            ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              roadmap.title.split(' ').first,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
+                          child: _buildRoadmapImage(context, roadmap),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -191,6 +173,89 @@ class RoadmapCard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildRoadmapImage(BuildContext context, Roadmap roadmap) {
+    final url = roadmap.imageUrl.trim();
+    if (url.isEmpty) {
+      return Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Theme.of(context).colorScheme.primary.withOpacity(0.7),
+              Theme.of(context).colorScheme.secondary.withOpacity(0.7),
+            ],
+          ),
+        ),
+        child: Center(
+          child: Text(
+            roadmap.title.split(' ').first,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      );
+    }
+
+    // comment: handle data URL (base64) images
+    if (url.startsWith('data:image')) {
+      try {
+        final commaIndex = url.indexOf(',');
+        final base64Part = commaIndex != -1 ? url.substring(commaIndex + 1) : url;
+        final bytes = base64Decode(base64Part);
+        return Image.memory(
+          bytes,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _fallbackPlaceholder(context, roadmap),
+        );
+      } catch (_) {
+        return _fallbackPlaceholder(context, roadmap);
+      }
+    }
+
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return Image.network(
+        url,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallbackPlaceholder(context, roadmap),
+      );
+    }
+
+    return Image.asset(
+      url,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _fallbackPlaceholder(context, roadmap),
+    );
+  }
+
+  Widget _fallbackPlaceholder(BuildContext context, Roadmap roadmap) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Theme.of(context).colorScheme.primary.withOpacity(0.7),
+            Theme.of(context).colorScheme.secondary.withOpacity(0.7),
+          ],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          roadmap.title.split(' ').first,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 12,
+          ),
+        ),
+      ),
     );
   }
 

@@ -3,42 +3,135 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../models/user_progress.dart';
 import '../models/roadmap.dart';
+import '../data/progress_dao.dart';
 
 class ProgressProvider with ChangeNotifier {
   Map<String, UserProgress> _userProgress = {};
-  String _currentUserId = 'default_user';
+  String _currentUserId = 'guest';
 
   Map<String, UserProgress> get userProgress => _userProgress;
   String get currentUserId => _currentUserId;
+
+  String get _prefsKey => 'user_progress_$_currentUserId';
+
+  final ProgressDao _progressDao = ProgressDao();
 
   ProgressProvider() {
     _loadProgress();
   }
 
+  Future<void> setCurrentUserId(String userId) async {
+    if (userId.isEmpty) userId = 'guest';
+    if (_currentUserId == userId) return;
+    _currentUserId = userId;
+    await _loadProgress();
+    notifyListeners();
+  }
+
+  bool get _useDatabase => int.tryParse(_currentUserId) != null;
+
   Future<void> _loadProgress() async {
+    if (_useDatabase) {
+      try {
+        final userIdInt = int.parse(_currentUserId);
+        final rows = await _progressDao.getAllByUser(userIdInt);
+        final Map<String, UserProgress> result = {};
+        for (final row in rows) {
+          final roadmapId = row['roadmap_id'] as String;
+          final snapshot = row['snapshot_json'] as String?;
+          if (snapshot != null && snapshot.isNotEmpty) {
+            final jsonMap = json.decode(snapshot) as Map<String, dynamic>;
+            result[roadmapId] = UserProgress.fromJson(jsonMap);
+          } else {
+            result[roadmapId] = UserProgress(
+              userId: _currentUserId,
+              roadmapId: roadmapId,
+              stepProgress: {},
+              startDate: DateTime.now(),
+            );
+          }
+        }
+        _userProgress = result;
+      } catch (e) {
+        debugPrint('Error loading progress from DB: $e');
+        _userProgress = {};
+      }
+      notifyListeners();
+      return;
+    }
+
     try {
       final prefs = await SharedPreferences.getInstance();
-      final progressJson = prefs.getString('user_progress');
+      final progressJson = prefs.getString(_prefsKey);
       if (progressJson != null) {
         final Map<String, dynamic> progressMap = json.decode(progressJson);
         _userProgress = progressMap.map((key, value) => 
           MapEntry(key, UserProgress.fromJson(value)));
+      } else {
+        _userProgress = {};
       }
     } catch (e) {
       debugPrint('Error loading progress: $e');
+      _userProgress = {};
     }
     notifyListeners();
   }
 
   Future<void> _saveProgress() async {
+    if (_useDatabase) {
+      try {
+        final userIdInt = int.parse(_currentUserId);
+        for (final entry in _userProgress.entries) {
+          final roadmapId = entry.key;
+          final progress = entry.value;
+          await _progressDao.upsertProgress(
+            userId: userIdInt,
+            roadmapId: roadmapId,
+            snapshotJson: json.encode(progress.toJson()),
+            totalSteps: progress.totalSteps,
+            completedSteps: progress.completedSteps.isNotEmpty
+                ? progress.completedSteps.length
+                : progress.stepProgress.values.where((sp) => sp.isCompleted).length,
+            isPaused: progress.isPaused,
+          );
+        }
+      } catch (e) {
+        debugPrint('Error saving progress to DB: $e');
+      }
+      return;
+    }
+
     try {
       final prefs = await SharedPreferences.getInstance();
       final progressJson = json.encode(_userProgress.map((key, value) => 
         MapEntry(key, value.toJson())));
-      await prefs.setString('user_progress', progressJson);
+      await prefs.setString(_prefsKey, progressJson);
     } catch (e) {
       debugPrint('Error saving progress: $e');
     }
+  }
+
+  Future<void> ensureTotalSteps(String roadmapId, int totalSteps) async {
+    final progress = _userProgress[roadmapId];
+    if (progress == null) return;
+    if (totalSteps <= 0) return;
+    if (progress.totalSteps == totalSteps) return;
+
+    final updated = UserProgress(
+      userId: progress.userId,
+      roadmapId: progress.roadmapId,
+      stepProgress: progress.stepProgress,
+      startDate: progress.startDate,
+      completedDate: progress.completedDate,
+      totalHoursSpent: progress.totalHoursSpent,
+      completedSteps: progress.completedSteps,
+      bookmarkedResources: progress.bookmarkedResources,
+      totalSteps: totalSteps,
+      isPaused: progress.isPaused,
+    );
+    _userProgress[roadmapId] = updated;
+    await _saveProgress();
+    notifyListeners();
   }
 
   UserProgress? getProgressForRoadmap(String roadmapId) {
@@ -108,12 +201,16 @@ class ProgressProvider with ChangeNotifier {
       updatedCompletedSteps.add(stepId);
     }
 
+    final int totalSteps = progress.totalSteps;
+    final int completedCount = updatedCompletedSteps.length;
+    final bool nowCompleted = totalSteps > 0 && completedCount >= totalSteps;
+
     final updatedProgress = UserProgress(
       userId: progress.userId,
       roadmapId: progress.roadmapId,
       stepProgress: updatedStepProgressMap,
       startDate: progress.startDate,
-      completedDate: progress.completedDate,
+      completedDate: nowCompleted ? (progress.completedDate ?? DateTime.now()) : progress.completedDate,
       totalHoursSpent: progress.totalHoursSpent,
       completedSteps: updatedCompletedSteps,
       bookmarkedResources: progress.bookmarkedResources,

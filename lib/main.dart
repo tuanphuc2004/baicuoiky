@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'providers/roadmap_provider.dart';
 import 'providers/progress_provider.dart';
 import 'providers/auth_provider.dart';
+import 'providers/theme_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/roadmap_detail_screen.dart';
 import 'screens/profile_screen.dart';
@@ -23,23 +24,36 @@ class RoadmapApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => RoadmapProvider()),
-        ChangeNotifierProvider(create: (_) => ProgressProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProxyProvider<AuthProvider, ProgressProvider>(
+          create: (_) => ProgressProvider(),
+          update: (_, auth, progress) {
+            final p = progress ?? ProgressProvider();
+            final userId = auth.currentUser?.id ?? 'guest';
+            p.setCurrentUserId(userId);
+            return p;
+          },
+        ),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
-      child: MaterialApp(
-        title: 'Roadmap App',
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.system,
-        initialRoute: '/',
-        routes: {
-          '/': (context) => const AuthGate(),
-          '/roadmap-detail': (context) => const RoadmapDetailScreen(),
-          '/profile': (context) => const ProfileScreen(),
-          '/login': (context) => const LoginScreen(),
-          '/register': (context) => const RegisterScreen(),
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, _) {
+          return MaterialApp(
+            title: 'Roadmap App',
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: themeProvider.themeMode,
+            initialRoute: '/',
+            routes: {
+              '/': (context) => const AuthGate(),
+              '/roadmap-detail': (context) => const RoadmapDetailScreen(),
+              '/profile': (context) => const ProfileScreen(),
+              '/login': (context) => const LoginScreen(),
+              '/register': (context) => const RegisterScreen(),
+            },
+            debugShowCheckedModeBanner: false,
+          );
         },
-        debugShowCheckedModeBanner: false,
       ),
     );
   }

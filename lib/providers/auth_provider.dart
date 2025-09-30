@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/user_dao.dart';
 
 class AuthUser {
   final String id;
@@ -13,36 +14,17 @@ class AuthProvider with ChangeNotifier {
   static const String _kUserIdKey = 'auth_user_id';
   static const String _kUserNameKey = 'auth_user_name';
   static const String _kUserEmailKey = 'auth_user_email';
-  static const String _kUserPasswordKey = 'auth_user_password'; // demo only
 
   AuthUser? _currentUser;
   bool _isLoading = false;
+  final UserDao _userDao = UserDao();
 
   AuthUser? get currentUser => _currentUser;
   bool get isAuthenticated => _currentUser != null;
   bool get isLoading => _isLoading;
 
   AuthProvider() {
-    _initialize();
-  }
-
-  Future<void> _initialize() async {
-    await _ensureDefaultAccount();
-    await _restoreSession();
-  }
-
-  Future<void> _ensureDefaultAccount() async {
-    // comment: create a default account if none exists (not logged in)
-    final prefs = await SharedPreferences.getInstance();
-    final savedEmail = prefs.getString(_kUserEmailKey);
-    final savedPassword = prefs.getString(_kUserPasswordKey);
-    final savedName = prefs.getString(_kUserNameKey);
-    if (savedEmail == null || savedPassword == null || savedName == null) {
-      await prefs.setString(_kUserEmailKey, 'test123@gmail.com');
-      await prefs.setString(_kUserPasswordKey, 'admin123');
-      await prefs.setString(_kUserNameKey, 'Test User');
-      // note: do not set _kUserIdKey to avoid auto-login
-    }
+    _restoreSession();
   }
 
   Future<void> _restoreSession() async {
@@ -65,14 +47,10 @@ class AuthProvider with ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      final prefs = await SharedPreferences.getInstance();
-      // comment: for demo, allow single user; overwrite if same email exists
-      await prefs.setString(_kUserIdKey, email);
-      await prefs.setString(_kUserNameKey, name);
-      await prefs.setString(_kUserEmailKey, email);
-      await prefs.setString(_kUserPasswordKey, password);
-
-      _currentUser = AuthUser(id: email, name: name, email: email);
+      final existing = await _userDao.findByEmail(email);
+      if (existing != null) return 'Email đã tồn tại';
+      final created = await _userDao.createUser(email: email, name: name, password: password);
+      if (created == null) return 'Đăng ký thất bại';
       return null;
     } catch (e) {
       return 'Đăng ký thất bại';
@@ -89,19 +67,15 @@ class AuthProvider with ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
+      final user = await _userDao.verifyLogin(email: email, password: password);
+      if (user == null) return 'Email hoặc mật khẩu không đúng';
+
+      _currentUser = AuthUser(id: user.id.toString(), name: user.name, email: user.email);
+
       final prefs = await SharedPreferences.getInstance();
-      final savedEmail = prefs.getString(_kUserEmailKey);
-      final savedPassword = prefs.getString(_kUserPasswordKey);
-      final savedName = prefs.getString(_kUserNameKey);
-
-      if (savedEmail == null || savedPassword == null || savedName == null) {
-        return 'Tài khoản không tồn tại';
-      }
-      if (email != savedEmail || password != savedPassword) {
-        return 'Email hoặc mật khẩu không đúng';
-      }
-
-      _currentUser = AuthUser(id: savedEmail, name: savedName, email: savedEmail);
+      await prefs.setString(_kUserIdKey, _currentUser!.id);
+      await prefs.setString(_kUserNameKey, _currentUser!.name);
+      await prefs.setString(_kUserEmailKey, _currentUser!.email);
       return null;
     } catch (e) {
       return 'Đăng nhập thất bại';
@@ -116,7 +90,6 @@ class AuthProvider with ChangeNotifier {
     await prefs.remove(_kUserIdKey);
     await prefs.remove(_kUserNameKey);
     await prefs.remove(_kUserEmailKey);
-    // comment: keep password to allow re-login in demo
     _currentUser = null;
     notifyListeners();
   }
