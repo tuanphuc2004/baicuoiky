@@ -74,7 +74,7 @@ class RoadmapProgressCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          isCompleted ? 'Completed' : 'In Progress',
+                          isCompleted ? 'Hoàn thành' : 'Đang học',
                           style: Theme.of(context).textTheme.labelMedium?.copyWith(
                             color: isCompleted ? Colors.green : Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.bold,
@@ -90,14 +90,14 @@ class RoadmapProgressCard extends StatelessWidget {
                     children: [
                       if (isCompleted && progress.completedDate != null)
                         Text(
-                          'Completed ${_formatDate(progress.completedDate!)}',
+                          'Hoàn thành ${_formatDate(progress.completedDate!)}',
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         )
                       else
                         Text(
-                          'Started $daysSinceStart days ago',
+                          'Bắt đầu $daysSinceStart ngày trước',
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
@@ -139,7 +139,7 @@ class RoadmapProgressCard extends StatelessWidget {
                     context,
                     Icons.check_circle_outline,
                     '${progress.completedSteps.length}',
-                    'Steps',
+                    'Bước',
                     Colors.green,
                   ),
                   const SizedBox(width: 16),
@@ -149,7 +149,7 @@ class RoadmapProgressCard extends StatelessWidget {
                     context,
                     Icons.access_time,
                     '${progress.totalHoursSpent}',
-                    'Hours',
+                    'Giờ',
                     Colors.orange,
                   ),
                   const SizedBox(width: 16),
@@ -159,7 +159,7 @@ class RoadmapProgressCard extends StatelessWidget {
                     context,
                     Icons.bookmark_outline,
                     '${progress.bookmarkedResources.length}',
-                    'Saved',
+                    'Đã lưu',
                     Colors.blue,
                   ),
                 ],

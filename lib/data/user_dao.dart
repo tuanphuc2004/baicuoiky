@@ -6,8 +6,9 @@ class DbUser {
   final String email;
   final String name;
   final String password;
+  final String? phone;
 
-  DbUser({required this.id, required this.email, required this.name, required this.password});
+  DbUser({required this.id, required this.email, required this.name, required this.password, this.phone});
 
   Map<String, Object?> toMap() {
     return {
@@ -15,6 +16,7 @@ class DbUser {
       'email': email,
       'name': name,
       'password': password,
+      'phone': phone,
     };
   }
 
@@ -24,6 +26,7 @@ class DbUser {
       email: map['email'] as String,
       name: map['name'] as String,
       password: map['password'] as String,
+      phone: map['phone'] as String?,
     );
   }
 }
@@ -39,13 +42,14 @@ class UserDao {
     return DbUser.fromMap(rows.first);
   }
 
-  Future<DbUser?> createUser({required String email, required String name, required String password}) async {
+  Future<DbUser?> createUser({required String email, required String name, required String password, String? phone}) async {
     // comment: create new user, return created row
     final db = await _db;
     final id = await db.insert('users', {
       'email': email,
       'name': name,
       'password': password,
+      'phone': phone,
     }, conflictAlgorithm: ConflictAlgorithm.abort);
     final rows = await db.query('users', where: 'id = ?', whereArgs: [id], limit: 1);
     if (rows.isEmpty) return null;
@@ -56,6 +60,22 @@ class UserDao {
     // comment: verify email/password and return user if matched
     final db = await _db;
     final rows = await db.query('users', where: 'email = ? AND password = ?', whereArgs: [email, password], limit: 1);
+    if (rows.isEmpty) return null;
+    return DbUser.fromMap(rows.first);
+  }
+
+  Future<DbUser?> updateUser({required int id, String? name, String? email, String? phone}) async {
+    // comment: update user information
+    final db = await _db;
+    final Map<String, dynamic> updateData = {};
+    if (name != null) updateData['name'] = name;
+    if (email != null) updateData['email'] = email;
+    if (phone != null) updateData['phone'] = phone;
+    
+    if (updateData.isEmpty) return null;
+    
+    await db.update('users', updateData, where: 'id = ?', whereArgs: [id]);
+    final rows = await db.query('users', where: 'id = ?', whereArgs: [id], limit: 1);
     if (rows.isEmpty) return null;
     return DbUser.fromMap(rows.first);
   }

@@ -27,7 +27,14 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Khóa Học Lập Trình'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Icon(Icons.school),
+            SizedBox(width: 8),
+            Text('Khóa Học Lập Trình'),
+          ],
+        ),
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -87,7 +94,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             roadmapProvider.setDifficulty('All');
                             _searchController.clear();
                           },
-                          child: const Text('Clear Filters'),
+                          child: const Text('Xóa bộ lọc'),
                         ),
                     ],
                   ),
@@ -108,14 +115,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'No roadmaps found',
+                          'Không tìm thấy khóa học',
                           style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Try adjusting your search or filters',
+                          'Hãy thay đổi tìm kiếm hoặc bộ lọc',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
@@ -202,7 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Popular Roadmaps',
+                        'Phổ biến',
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -211,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         onPressed: () {
                           // Show all roadmaps
                         },
-                        child: const Text('View All'),
+                        child: const Text('Xem tất cả'),
                       ),
                     ],
                   ),
@@ -252,7 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Recommended for You',
+                        'Gợi ý cho bạn',
                         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),

@@ -76,7 +76,7 @@ class ProgressChart extends StatelessWidget {
               children: [
                 _buildLegendItem(
                   context,
-                  'Completed',
+                  'Hoàn thành',
                   completedCount,
                   Colors.green,
                   Icons.check_circle,
@@ -84,7 +84,7 @@ class ProgressChart extends StatelessWidget {
                 const SizedBox(height: 12),
                 _buildLegendItem(
                   context,
-                  'In Progress',
+                  'Đang học',
                   inProgressCount,
                   Theme.of(context).colorScheme.primary,
                   Icons.play_circle,
@@ -100,13 +100,13 @@ class ProgressChart extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Total: $total',
+                        'Tổng: $total',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       Text(
-                        'Completion Rate: ${total > 0 ? ((completedCount / total) * 100).toInt() : 0}%',
+                        'Tỉ lệ hoàn thành: ${total > 0 ? ((completedCount / total) * 100).toInt() : 0}%',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],

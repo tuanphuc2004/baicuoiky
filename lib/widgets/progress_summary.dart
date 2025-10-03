@@ -80,7 +80,7 @@ class ProgressSummary extends StatelessWidget {
                 Expanded(
                   child: _buildStatCard(
                     context,
-                    'In Progress',
+                    'Đang học',
                     inProgressRoadmaps.length.toString(),
                     Icons.play_circle_outline,
                     Theme.of(context).colorScheme.primary,
@@ -90,7 +90,7 @@ class ProgressSummary extends StatelessWidget {
                 Expanded(
                   child: _buildStatCard(
                     context,
-                    'Completed',
+                    'Hoàn thành',
                     completedRoadmaps.length.toString(),
                     Icons.check_circle_outline,
                     Colors.green,

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../providers/progress_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
@@ -23,15 +27,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _isDarkMode = themeProvider.themeMode == ThemeMode.dark;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cá nhân'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: const [
+            Icon(Icons.person),
+            SizedBox(width: 8),
+            Text('Cá nhân'),
+          ],
+        ),
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
           IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () {
-              _showSettingsDialog(context);
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              await context.read<AuthProvider>().logout();
+              if (!mounted) return;
+              Navigator.of(context).maybePop();
             },
           ),
         ],
@@ -54,33 +67,83 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Column(
                       children: [
                         // Avatar
-                        CircleAvatar(
-                          radius: 40,
-                          backgroundColor: Theme.of(context).colorScheme.primary,
-                          child: Text(
-                            (auth.currentUser?.name.isNotEmpty == true ? auth.currentUser!.name[0] : 'U').toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
+                        GestureDetector(
+                          onTap: auth.isAuthenticated ? () => _pickAndSetAvatar(context) : null,
+                          child: CircleAvatar(
+                            radius: 40,
+                            backgroundColor: Theme.of(context).colorScheme.primary,
+                            foregroundImage: (auth.currentUser?.avatarPath != null && auth.currentUser!.avatarPath!.isNotEmpty)
+                                ? FileImage(File(auth.currentUser!.avatarPath!))
+                                : null,
+                            child: (auth.currentUser?.avatarPath == null || auth.currentUser!.avatarPath!.isEmpty)
+                                ? Text(
+                                    (auth.currentUser?.name.isNotEmpty == true ? auth.currentUser!.name[0] : 'U').toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : null,
                           ),
                         ),
                         const SizedBox(height: 16),
                         
                         // User info
-                        Text(
-                          auth.currentUser?.name ?? 'Khách',
-                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          auth.currentUser?.email ?? 'Hãy đăng ký/đăng nhập để đồng bộ tiến độ',
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          auth.currentUser?.name ?? 'Khách',
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
+                                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      if (auth.isAuthenticated) ...[
+                                        IconButton(
+                                          icon: const Icon(Icons.edit, size: 18),
+                                          padding: EdgeInsets.zero,
+                                          constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                                          visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                                          splashRadius: 16,
+                                          onPressed: () => _showEditProfileDialog(context),
+                                          tooltip: 'Chỉnh sửa thông tin',
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    auth.currentUser?.email ?? 'Hãy đăng ký/đăng nhập để đồng bộ tiến độ',
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                      color: Theme.of(context).colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  if (auth.currentUser?.phone != null) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      auth.currentUser!.phone!,
+                                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                        color: Theme.of(context).colorScheme.onSurface,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 16),
                         
@@ -460,6 +523,110 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const Text('Nhóm 2 - DNTU'),
       ],
     );
+  }
+
+  void _showEditProfileDialog(BuildContext context) {
+    final auth = context.read<AuthProvider>();
+    final nameController = TextEditingController(text: auth.currentUser?.name ?? '');
+    final emailController = TextEditingController(text: auth.currentUser?.email ?? '');
+    final phoneController = TextEditingController(text: auth.currentUser?.phone ?? '');
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Chỉnh sửa thông tin'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameController,
+                decoration: const InputDecoration(
+                  labelText: 'Tên',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: emailController,
+                decoration: const InputDecoration(
+                  labelText: 'Email',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: TextInputType.emailAddress,
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: phoneController,
+                decoration: const InputDecoration(
+                  labelText: 'Số điện thoại',
+                  border: OutlineInputBorder(),
+                  hintText: 'Nhập số điện thoại (tùy chọn)',
+                ),
+                keyboardType: TextInputType.phone,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Hủy'),
+          ),
+          Consumer<AuthProvider>(
+            builder: (context, authProvider, child) {
+              return ElevatedButton(
+                onPressed: authProvider.isLoading ? null : () async {
+                  final result = await authProvider.updateProfile(
+                    name: nameController.text.trim(),
+                    email: emailController.text.trim(),
+                    phone: phoneController.text.trim().isEmpty ? null : phoneController.text.trim(),
+                  );
+                  
+                  if (!mounted) return;
+                  
+                  if (result == null) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Cập nhật thông tin thành công!')),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(result)),
+                    );
+                  }
+                },
+                child: authProvider.isLoading 
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Lưu'),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickAndSetAvatar(BuildContext context) async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 512, maxHeight: 512, imageQuality: 85);
+    if (picked == null) return;
+
+    final appDir = await getApplicationDocumentsDirectory();
+    final avatarsDir = Directory(p.join(appDir.path, 'avatars'));
+    if (!await avatarsDir.exists()) {
+      await avatarsDir.create(recursive: true);
+    }
+    final fileName = 'avatar_${DateTime.now().millisecondsSinceEpoch}${p.extension(picked.path)}';
+    final savedPath = p.join(avatarsDir.path, fileName);
+    await File(picked.path).copy(savedPath);
+
+    if (!mounted) return;
+    await context.read<AuthProvider>().updateAvatarPath(savedPath);
   }
 }
 

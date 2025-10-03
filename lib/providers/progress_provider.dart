@@ -203,7 +203,10 @@ class ProgressProvider with ChangeNotifier {
 
     final int totalSteps = progress.totalSteps;
     final int completedCount = updatedCompletedSteps.length;
-    final bool nowCompleted = totalSteps > 0 && completedCount >= totalSteps;
+    final int denominator = totalSteps > 0
+        ? totalSteps
+        : (updatedStepProgressMap.isNotEmpty ? updatedStepProgressMap.length : 0);
+    final bool nowCompleted = denominator > 0 && completedCount >= denominator;
 
     final updatedProgress = UserProgress(
       userId: progress.userId,
@@ -337,8 +340,26 @@ class ProgressProvider with ChangeNotifier {
 
   double getOverallProgress() {
     if (_userProgress.isEmpty) return 0.0;
-    final totalProgress = _userProgress.values.fold(0.0, (sum, progress) => sum + progress.completionPercentage);
-    return totalProgress / _userProgress.length;
+
+    int totalCompletedSteps = 0;
+    int totalStepsAll = 0;
+
+    for (final progress in _userProgress.values) {
+      final int denominator = progress.totalSteps > 0
+          ? progress.totalSteps
+          : (progress.stepProgress.isNotEmpty ? progress.stepProgress.length : 0);
+      if (denominator == 0) continue;
+
+      final int completedCount = progress.completedSteps.isNotEmpty
+          ? progress.completedSteps.length
+          : progress.stepProgress.values.where((sp) => sp.isCompleted).length;
+
+      totalCompletedSteps += completedCount;
+      totalStepsAll += denominator;
+    }
+
+    if (totalStepsAll == 0) return 0.0;
+    return totalCompletedSteps / totalStepsAll;
   }
 }
 

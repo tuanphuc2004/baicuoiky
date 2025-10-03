@@ -38,7 +38,8 @@ class AppDatabase {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         email TEXT NOT NULL UNIQUE,
         name TEXT NOT NULL,
-        password TEXT NOT NULL
+        password TEXT NOT NULL,
+        phone TEXT
       );
     ''');
 
@@ -67,6 +68,7 @@ class AppDatabase {
       'email': 'test123@gmail.com',
       'name': 'Test User',
       'password': 'admin123',
+      'phone': '0123456789',
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 } 
